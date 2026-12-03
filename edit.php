@@ -1,89 +1,144 @@
 <?php
 require 'koneksi.php';
 
-$id = isset($_GET['id']) ? $_GET['id'] : null;
-$id = filter_var($id, FILTER_VALIDATE_INT);
-if ($id === false || $id === null || $id < 1) {
-    http_response_code(400);
-    exit('ID produk tidak valid.');
+// Jumlah produk per halaman
+$limit = 10;
+
+// Menentukan halaman aktif
+$page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
+
+if ($page < 1) {
+    $page = 1;
 }
 
-$ambil = mysqli_prepare($koneksi, 'SELECT * FROM produk WHERE id_produk = ?');
-mysqli_stmt_bind_param($ambil, 'i', $id);
-mysqli_stmt_execute($ambil);
-$hasilProduk = mysqli_stmt_get_result($ambil);
-$produk = mysqli_fetch_assoc($hasilProduk);
-mysqli_stmt_close($ambil);
+// Menghitung total produk
+$sqlTotal = "SELECT COUNT(*) AS total FROM produk";
+$queryTotal = mysqli_query($koneksi, $sqlTotal);
+$totalData = (int) mysqli_fetch_assoc($queryTotal)['total'];
 
-if (!$produk) {
-    http_response_code(404);
-    exit('Produk tidak ditemukan.');
-}
+// Menghitung jumlah halaman
+$totalPages = max(1, (int) ceil($totalData / $limit));
 
-$kategori = mysqli_query($koneksi, 'SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori');
+// Pastikan halaman tidak melebihi halaman terakhir
+$page = min($page, $totalPages);
 
-$error = '';
-$nama = isset($_POST['nama_produk']) ? trim($_POST['nama_produk']) : $produk['nama_produk'];
-$hargaInput = isset($_POST['harga']) ? $_POST['harga'] : $produk['harga'];
-$stokInput = isset($_POST['stok']) ? $_POST['stok'] : $produk['stok'];
-$kategoriInput = isset($_POST['id_kategori']) ? $_POST['id_kategori'] : $produk['id_kategori'];
+// Menghitung posisi data
+$offset = ($page - 1) * $limit;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $harga = filter_var($hargaInput, FILTER_VALIDATE_FLOAT);
-    $stok = filter_var($stokInput, FILTER_VALIDATE_INT);
-    $idKategori = filter_var($kategoriInput, FILTER_VALIDATE_INT);
+// Mengambil produk sesuai halaman
+$sql = "SELECT
+            p.id_produk,
+            p.merk,
+            p.nama_produk,
+            p.harga,
+            p.stok,
+            k.nama_kategori
+        FROM produk AS p
+        INNER JOIN kategori AS k
+            ON k.id_kategori = p.id_kategori
+        ORDER BY p.id_produk
+        LIMIT $limit OFFSET $offset";
 
-    if ($nama === '' || $harga === false || $harga <= 0 || $stok === false || $stok < 0 || $idKategori === false || $idKategori < 1) {
-        $error = 'Isi semua data dengan benar.';
-    } else {
-        $cek = mysqli_prepare($koneksi, 'SELECT COUNT(*) FROM kategori WHERE id_kategori = ?');
-        mysqli_stmt_bind_param($cek, 'i', $idKategori);
-        mysqli_stmt_execute($cek);
-        mysqli_stmt_bind_result($cek, $jumlahKategori);
-        mysqli_stmt_fetch($cek);
-        mysqli_stmt_close($cek);
-
-        if ((int)$jumlahKategori === 0) {
-            $error = 'Kategori tidak ditemukan.';
-        } else {
-            $sql = 'UPDATE produk SET id_kategori = ?, nama_produk = ?, harga = ?, stok = ? WHERE id_produk = ?';
-            $stmt = mysqli_prepare($koneksi, $sql);
-            mysqli_stmt_bind_param($stmt, 'isdii', $idKategori, $nama, $harga, $stok, $id);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
-            
-            header('Location: index.php');
-            exit;
-        }
-    }
-}
+$hasil = mysqli_query($koneksi, $sql);
 ?>
+
 <!doctype html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Edit Produk</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daftar Produk</title>
+    <link rel="stylesheet" href="index.css">
 </head>
+
 <body>
-    <h1>Edit Produk</h1>
-    <?php if ($error !== ''): ?><p style="color:red"><?= e($error) ?></p><?php endif; ?>
-    
-    <form method="post">
-        <p>Nama Produk: <input name="nama_produk" value="<?= e($nama) ?>" required></p>
-        <p>Harga: <input name="harga" type="number" min="0.01" step="0.01" value="<?= e($hargaInput) ?>" required></p>
-        <p>Stok: <input name="stok" type="number" min="0" step="1" value="<?= e($stokInput) ?>" required></p>
-        <p>Kategori:
-            <select name="id_kategori" required>
-                <?php while ($item = mysqli_fetch_assoc($kategori)): ?>
-                <option value="<?= e($item['id_kategori']) ?>"
-                    <?= (string)$kategoriInput === (string)$item['id_kategori'] ? 'selected' : '' ?>>
-                    <?= e($item['nama_kategori']) ?>
-                </option>
+
+    <h1>Daftar Produk</h1>
+
+    <p><a href="pelanggan.php">Kelola pelanggan</a></p>
+    <p><a href="tambah.php">Tambah produk</a></p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nama</th>
+                    <th>Kategori</th>
+                    <th>Merk</th>
+                    <th>Harga</th>
+                    <th>Stok</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <?php while ($baris = mysqli_fetch_assoc($hasil)): ?>
+                    <tr>
+                        <td><?= e($baris['nama_produk']) ?></td>
+                        <td><?= e($baris['nama_kategori']) ?></td>
+                        <td><?= e($baris['merk'] ?? '-') ?></td>
+                        <td>
+                            Rp <?= e(number_format((float) $baris['harga'], 0, ',', '.')) ?>
+                        </td>
+                        <td><?= e($baris['stok']) ?></td>
+                        <td>
+                            <a href="edit.php?id=<?= e($baris['id_produk']) ?>">Edit</a>
+
+                            <form method="post" action="hapus.php">
+                                <input
+                                    type="hidden"
+                                    name="id"
+                                    value="<?= e($baris['id_produk']) ?>"
+                                >
+
+                                <button
+                                    type="submit"
+                                    onclick="return confirm('Apakah Anda yakin ingin menghapus produk ini?')"
+                                >
+                                    Hapus
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
                 <?php endwhile; ?>
-            </select>
+            </tbody>
+        </table>
+    </div>
+
+    <?php if ($totalData === 0): ?>
+
+        <p>Belum ada produk.</p>
+
+    <?php else: ?>
+
+        <p>
+            Menampilkan halaman <?= $page ?> dari <?= $totalPages ?>
+            (Total <?= $totalData ?> produk)
         </p>
-        <button type="submit">💾 Simpan Perubahan</button>
-    </form>
-    <p><a href="index.php">⬅️ Kembali ke Daftar</a></p>
+
+        <nav class="pagination" aria-label="Navigasi halaman produk">
+
+            <?php if ($page > 1): ?>
+                <a href="?page=<?= $page - 1 ?>">Previous</a>
+            <?php endif; ?>
+
+            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                <a
+                    href="?page=<?= $i ?>"
+                    class="<?= $i === $page ? 'active' : '' ?>"
+                    <?= $i === $page ? 'aria-current="page"' : '' ?>
+                >
+                    <?= $i ?>
+                </a>
+            <?php endfor; ?>
+
+            <?php if ($page < $totalPages): ?>
+                <a href="?page=<?= $page + 1 ?>">Next</a>
+            <?php endif; ?>
+
+        </nav>
+
+    <?php endif; ?>
+
 </body>
 </html>
