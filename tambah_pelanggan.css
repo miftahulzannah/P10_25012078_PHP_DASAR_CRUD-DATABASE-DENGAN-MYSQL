@@ -1,0 +1,107 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --ink: #1f2937;
+  --muted: #64748b;
+  --line: #cbd5e1;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: var(--ink);
+  line-height: 1.5;
+  margin: 0;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin: 0 0 24px;
+}
+
+form {
+  max-width: 650px;
+  background: #fff;
+  padding: clamp(20px, 4vw, 32px);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #0f172a0d;
+}
+
+form p {
+  margin: 0 0 20px;
+}
+
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 11px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid #93c5fd;
+  border-color: var(--primary);
+}
+
+button {
+  background: var(--primary);
+  color: #fff;
+  border: 0;
+  border-radius: 7px;
+  padding: 11px 18px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--primary-dark);
+}
+
+body > p {
+  margin-top: 20px;
+}
+
+body > p a {
+  display: inline-block;
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+body > p a:hover {
+  text-decoration: underline;
+}
+
+/* Pesan validasi */
+body > p:has(+ form) {
+  color: #b91c1c;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 16px;
+  }
+
+  form {
+    padding: 20px;
+  }
+}
